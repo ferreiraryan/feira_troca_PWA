@@ -1,69 +1,65 @@
-# React + TypeScript + Vite
+# Feira de Trocas PWA (Feira Cotemig)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicação Web Progressiva (PWA) de moeda digital desenvolvida para a **Feira de Trocas do Cotemig**, permitindo que mais de 500 alunos consultem seu saldo de tickets em tempo real e que administradores gerenciem contas e saldos durante o evento.
 
-Currently, two official plugins are available:
+## Stack e Arquitetura
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Frontend**: React 19, TypeScript, Vite 7, React Router v7, Tailwind CSS v4 e Lucide React.
+- **PWA**: `vite-plugin-pwa` com atualização automática (`registerType: 'autoUpdate'`) e suporte a instalação standalone via Workbox.
+- **Backend / BaaS**: Firebase Authentication (controle de acesso por custom claims `admin`), Firebase Realtime Database (sincronização em tempo real do nó `/alunos/{ra}`) e **Firebase Cloud Functions** (Node.js 22 + Express/CORS + `firebase-admin`).
 
-## Expanding the ESLint configuration
+### Fluxo da Aplicação
+- **Área do Aluno (`/login`, `/tickets`)**: autenticação via Firebase Auth e leitura em tempo real de perfil (nome, turma, unidade) e saldo no Realtime Database.
+- **Painel Administrativo (`/admin/dashboard`)**: rota protegida por `AdminRoute` (verifica `claims.admin` no token JWT) integrada às Cloud Functions HTTP:
+  - `criarAluno`: cria credencial no Firebase Auth (`{ra}@aluno.cotemig.com.br`) e registro inicial no Realtime Database.
+  - `atualizarDados`: atualiza nome e saldo no Realtime Database e `displayName` no Auth.
+  - `excluirAluno`: remove o aluno do Auth e do Realtime Database.
+  - `setAdminClaim`: concede permissão de administrador a um RA.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Estrutura de Pastas
 
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```text
+feira_troca_PWA/
+├── src/
+│   ├── firebase/config.ts         # Inicialização do Firebase App e Auth
+│   ├── pages/
+│   │   ├── SplashPage.tsx         # Tela inicial de carregamento
+│   │   ├── LoginPage.tsx          # Autenticação de alunos e admins
+│   │   ├── TicketsPage.tsx        # Consulta de saldo e dados do aluno
+│   │   └── AdminDashboardPage.tsx # Gestão de alunos e saldos (CRUD via Functions)
+│   ├── App.tsx                    # Roteamento e proteção AdminRoute
+│   └── main.tsx                   # Ponto de entrada React
+├── functions/
+│   ├── index.js                   # Cloud Functions HTTP (criarAluno, atualizarDados, excluirAluno, setAdminClaim)
+│   └── package.json               # Dependências e scripts das Functions
+├── firebase.json                  # Configuração do Firebase Functions
+└── vite.config.ts                 # Configuração do Vite e manifesto PWA
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Como Executar Localmente
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Pré-requisitos
+- Node.js 22+ e npm
+- Firebase CLI (`npm install -g firebase-tools`), caso queira emular ou publicar as Cloud Functions
 
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Frontend (PWA)
+
+```bash
+npm install
+npm run dev
+```
+
+Scripts adicionais:
+```bash
+npm run build     # Verificação de tipos (tsc -b) e build de produção
+npm run preview   # Pré-visualização local do build de produção
+npm run lint      # Análise estática com ESLint
+```
+
+### Cloud Functions (opcional)
+
+```bash
+cd functions
+npm install
+npm run serve     # Inicia o emulador local: firebase emulators:start --only functions
 ```
